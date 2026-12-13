@@ -11,7 +11,7 @@
 <body>
     <div class="container">
         <!-- 사이드바 -->
-        <div class="sidebar">
+        <div class="sidebar" id="dashboard">
             <div class="logo">
                 <h2>TPVis</h2>
             </div>
@@ -24,11 +24,10 @@
                         </select>
                     </div>
                     <div class="field">
-                        <label class="ui button" style="width:100%">
+                        <button type="button" id="open_upload" class="ui button" style="width:100%" aria-haspopup="dialog">
                             <i class="upload icon"></i>
                             Upload
-                            <input type="file" id="file_input" hidden accept=".txt">
-                        </label>
+                        </button>
                     </div>
                 </div>
                 
@@ -85,12 +84,57 @@
 
         <!-- 시각화 창 -->
         <div class="content">
-            <svg id="background" width="100%" height="100%">
+            <button type="button" id="dashboard_toggle" aria-controls="dashboard" aria-expanded="true"
+                    aria-label="Collapse dashboard" title="Collapse dashboard">‹</button>
+            <svg preserveAspectRatio="none" id="background" width="100%" height="100%">
                 <g id="timeline"></g>
                 <g id="display"></g>
             </svg>
         </div>
     </div>
+    <dialog id="upload_dialog" aria-labelledby="upload_title">
+        <h2 id="upload_title">Upload Dataset</h2>
+        <form id="upload_form" class="ui form">
+            <div class="upload_layout">
+                <div class="upload_inputs">
+                    <div class="required field">
+                        <label for="upload_dataset_name">dataset_name</label>
+                        <input type="text" id="upload_dataset_name" name="dataset_name" required autofocus>
+                    </div>
+                    <div class="required field">
+                        <label for="event_file">eventstream</label>
+                        <input type="file" id="event_file" name="eventstream" accept=".csv" aria-describedby="upload_common_help event_file_help" required>
+                    </div>
+                    <div class="field">
+                        <label for="node_attr_file">node_attr (optional)</label>
+                        <input type="file" id="node_attr_file" name="node_attr" accept=".csv" aria-describedby="upload_common_help node_attr_file_help">
+                    </div>
+                </div>
+                <section class="upload_requirements" aria-labelledby="upload_rules_title">
+                    <h3 id="upload_rules_title">File requirements</h3>
+                    <p id="upload_common_help">All files must be in CSV (.csv) format.</p>
+                    <h4>eventstream</h4>
+                    <ul id="event_file_help" class="upload_file_help">
+                        <li>Start with a data row. No header is required.</li>
+                        <li>Each row has three columns, read in order as <code>source</code>, <code>target</code>, and <code>timestamp</code>.</li>
+                        <li><code>source</code> and <code>target</code> must be integers of 1 or greater.</li>
+                        <li><code>timestamp</code> must be an integer Unix timestamp in seconds.</li>
+                    </ul>
+                    <h4>node_attr</h4>
+                    <ul id="node_attr_file_help" class="upload_file_help">
+                        <li>Each column represents one node attribute.</li>
+                        <li>The first row contains the attribute names.</li>
+                        <li>The second row contains the attribute data types. Supported types are <code>string</code>, <code>integer</code> and <code>float</code>.</li>
+                    </ul>
+                </section>
+            </div>
+            <p id="upload_error" role="alert" hidden></p>
+            <div class="upload_actions">
+                <button type="button" id="cancel_upload" class="ui button">Cancel</button>
+                <button type="submit" id="submit_upload" class="ui primary button">Upload Dataset</button>
+            </div>
+        </form>
+    </dialog>
     <!-- Semantic UI -->
     <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/semantic-ui@2.5.0/dist/semantic.min.js"></script>
@@ -98,5 +142,6 @@
     <script src="https://d3js.org/d3.v5.min.js"></script>
     <!-- my js -->
     <script type="module" src="main.js"></script>
+    <script defer src="upload.js"></script>
 </body>
 </html>

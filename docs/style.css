@@ -7,15 +7,44 @@
 
 /* 왼쪽 사이드바 */
 .sidebar{
+    box-sizing:border-box;
+    flex:none;
     width:15%;
+    transition:margin-left .22s ease;
     background:#1b1c1d;
     color:white;
     padding:20px;
     overflow-y:auto; /* sidebar 내에서 세로 내용이 넘치면 자동으로 스크롤 생성 */
 }
 
+.sidebar[inert]{
+    margin-left:-15%;
+}
+
+#dashboard_toggle{
+    position:absolute;
+    top:8px;
+    left:0;
+    z-index:1;
+    width:15px;
+    padding:0;
+    height:32px;
+    border:0;
+    border-radius:0 5px 5px 0;
+    background:#1b1c1d;
+    color:white;
+    font-size:22px;
+    cursor:pointer;
+}
+
+@media (prefers-reduced-motion:reduce){
+    .sidebar{transition:none;}
+}
+
 /* 오른쪽 페이지 */
 .content{
+    position:relative;
+    min-width:0;
     flex:1; /* 남은 공간 모두 차지 */ 
 
     display:flex;
@@ -45,4 +74,65 @@
     margin-top:25px; /* 위쪽 외부 여백 */
     padding-top:15px;
     text-align:center;
+}
+#upload_dialog{
+    box-sizing:border-box;
+    width:min(66rem, calc(100vw - 2rem));
+    max-height:calc(100vh - 2rem);
+    padding:1.5rem;
+    border:0;
+    border-radius:.5rem;
+    box-shadow:0 12px 40px #0003;
+}
+
+#upload_dialog::backdrop{
+    background:#0008;
+}
+
+.upload_layout{
+    display:grid;
+    grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);
+    gap:2rem;
+    margin-bottom:1.5rem;
+}
+
+.upload_inputs input[type="file"]{
+    max-width:100%;
+}
+
+.upload_requirements{
+    border-left:1px solid #ddd;
+    padding-left:1.5rem;
+}
+
+.upload_requirements h4{
+    margin:1rem 0 .25rem;
+}
+
+@media (max-width:700px){
+    .upload_layout{
+        grid-template-columns:minmax(0, 1fr);
+        gap:1.25rem;
+    }
+
+    .upload_requirements{
+        border-left:0;
+        border-top:1px solid #ddd;
+        padding:1rem 0 0;
+    }
+}
+
+.upload_file_help{
+    margin:.5rem 0 0;
+    padding-left:1.25rem;
+    font-size:.875rem;
+}
+
+.upload_actions{
+    display:flex;
+    justify-content:flex-end;
+}
+
+#upload_error{
+    color:#a01818;
 }

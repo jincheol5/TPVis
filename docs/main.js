@@ -1,6 +1,16 @@
 import {visualize_timeline} from "./modules.js"
 import {visualize_display} from "./modules.js"
-import {update_dataset_dropdown} from "./modules.js"
+
+const dashboard=document.getElementById("dashboard");
+const toggle=document.getElementById("dashboard_toggle");
+toggle.onclick=()=>{
+    dashboard.inert=!dashboard.inert;
+    const label=dashboard.inert?"Expand dashboard":"Collapse dashboard";
+    toggle.setAttribute("aria-expanded",String(!dashboard.inert));
+    toggle.setAttribute("aria-label",label);
+    toggle.title=label;
+    toggle.textContent=dashboard.inert?"›":"‹";
+};
 
 const visualize_btn=document.getElementById("visualize");
 visualize_btn.onclick=async function(){
@@ -37,35 +47,7 @@ visualize_btn.onclick=async function(){
     })
 
     const response_json=await res.json()
+    background.attr("viewBox",`0 0 ${width} ${height}`);
     visualize_timeline(response_json,width-margin_x*2,timeline_height)
     visualize_display(response_json,height-margin_y*2-timeline_height)
 }
-
-const file_input_btn=document.getElementById("file_input");
-file_input_btn.addEventListener("change", async (e)=>{
-    try {
-        const file=e.target.files[0];
-        if (!file) return;
-
-        const formData=new FormData();
-        formData.append("file",file);
-
-        const res=await fetch("http://127.0.0.1:8000/upload_dataset", {
-            method: "POST",
-            body: formData
-        });
-
-        if (!res.ok) {
-            throw new Error("데이터셋 업로드 실패");
-        }
-
-        const result=await res.json();
-        update_dataset_dropdown(result.dataset_list);
-
-    } catch (err) {
-        console.error(err);
-        alert("데이터셋 업로드 중 오류가 발생했습니다.");
-    } finally {
-        file_input_btn.value="";
-    }
-});
