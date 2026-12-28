@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>TPVis</title>
+    <!-- Semantic UI -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/semantic-ui@2.5.0/dist/semantic.min.css">
+    <!-- my css -->
+    <link rel="stylesheet" href="/ui/style.css"/>
+</head>
+<body>
+    <div class="container">
+        <!-- 사이드바 -->
+        <div class="sidebar" id="dashboard">
+            <div class="logo">
+                <h2>TPVis</h2>
+            </div>
+            <div class="section">
+                <h4>Dataset</h4>
+                <div class="ui form">
+                    <div class="field">
+                        <select class="ui dropdown" id="dataset_select" aria-label="Dataset" style="width:100%">
+                            <option value="" selected disabled>Select Dataset</option>
+                            <option value="demo">Demo Graph</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <button type="button" id="open_upload" class="ui button" style="width:100%" aria-haspopup="dialog">
+                            <i class="upload icon"></i>
+                            Upload
+                        </button>
+                    </div>
+                </div>
+                <section class="dataset_info" aria-labelledby="dataset_info_title">
+                    <h5 id="dataset_info_title">Dataset Info <span id="demo_badge" hidden>Demo</span></h5>
+                    <dl>
+                        <dt>Nodes</dt><dd id="info_nodes">0</dd>
+                        <dt>Edge events</dt><dd id="info_events">0</dd>
+                        <dt>Static edges</dt><dd id="info_edges">0</dd>
+                        <dt>Self-loops</dt><dd id="info_loops">0</dd>
+                        <dt>Start time</dt><dd id="info_start">0</dd>
+                        <dt>End time</dt><dd id="info_end">0</dd>
+                    </dl>
+                </section>
+            </div>
+            <div class="section">
+                <h4>Visualize</h4>
+                <div class="ui form">
+                    <div class="field">
+                        <select class="ui dropdown" id="view_mode" aria-label="Visualization type" style="width:100%">
+                            <option value="graph" selected>Graph</option>
+                            <option value="path">Path</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <button type="button" class="ui fluid button" id="settings_toggle" disabled
+                                aria-controls="settings" aria-expanded="false">
+                            <i class="sliders horizontal icon"></i>Settings
+                        </button>
+                    </div>
+                    <button type="button" class="ui fluid primary button" id="visualize" disabled>Visualize</button>
+                    <p id="view_status" role="status"></p>
+                </div>
+            </div>
+        </div>
+
+        <main class="content">
+            <aside id="settings" aria-labelledby="settings_title" hidden>
+                <header>
+                    <h3 id="settings_title">Path Settings</h3>
+                    <button type="button" id="settings_close" aria-label="Close settings">×</button>
+                </header>
+                <div class="ui form" id="graph_settings" hidden>
+                    <div class="field">
+                        <label for="graph_method">Visualization Method</label>
+                        <select class="ui dropdown" id="graph_method" style="width:100%">
+                            <option value="animation">Animation</option>
+                            <option value="timeline">Timeline</option>
+                            <option value="static">Static</option>
+                        </select>
+                    </div>
+                    <div class="field" id="ordering_field" hidden>
+                        <label for="node_ordering">Node Ordering</label>
+                        <select class="ui dropdown" id="node_ordering" style="width:100%">
+                            <option value="id" selected>Node ID</option>
+                            <option value="hierarchical">Hierarchical Clustering</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="ui form" id="path_settings">
+                    <div class="field">
+                        <label for="path_type">Temporal Path</label>
+                        <select class="ui dropdown" id="path_type" style="width:100%">
+                            <option value="foremost">Foremost Path</option>
+                            <option value="shortest">Shortest Path</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="ui form">
+                    <div class="field" role="group" aria-labelledby="range_label">
+                        <label id="range_label" for="start_time">Time Range</label>
+                        <input id="start_time" type="number" step="any" placeholder="Start Time" aria-label="Start Time">
+                        <input id="end_time" type="number" step="any" placeholder="End Time" aria-label="End Time">
+                    </div>
+                    <div class="field" id="interval_field">
+                        <label id="interval_title" for="interval_unit">Time Interval</label>
+                        <select class="ui dropdown" id="interval_unit" style="width:100%">
+                            <option value="second">Second</option>
+                            <option value="minute">Minute</option>
+                            <option value="hour">Hour</option>
+                            <option value="day" selected>Day</option>
+                            <option value="week">Week</option>
+                            <option value="month">Month</option>
+                            <option value="year">Year</option>
+                            <option value="split">Equal intervals</option>
+                        </select>
+                        <div class="interval_steps" id="manual_steps" role="group" aria-labelledby="interval_title">
+                            <label class="interval_label" for="time_interval">Number of steps</label>
+                            <div class="interval_control">
+                                <input id="time_interval" type="number" min="0" step="1" required value="1"
+                                       aria-describedby="interval_hint">
+                                <button type="button" id="interval_up" aria-label="Increase interval">▲</button>
+                                <button type="button" id="interval_down" aria-label="Decrease interval">▼</button>
+                            </div>
+                        </div>
+                        <div class="interval_steps" id="split_steps" hidden>
+                            <label class="interval_label" for="interval_parts">Number of intervals</label>
+                            <input id="interval_parts" type="number" min="1" step="1" placeholder="Split time range"
+                                   aria-describedby="interval_hint">
+                        </div>
+                        <small id="interval_hint" aria-live="polite"></small>
+                    </div>
+                    <div class="field" id="format_field">
+                        <label for="timeline_format">Timeline Format</label>
+                        <select class="ui dropdown" id="timeline_format" style="width:100%">
+                            <option value="year">Year</option>
+                            <option value="month">Month</option>
+                            <option value="day">Day</option>
+                            <option value="hour">Hour</option>
+                            <option value="minute">Minute</option>
+                            <option value="second">Second</option>
+                            <option value="raw" selected>Raw</option>
+                        </select>
+                    </div>
+                    <div class="field" id="source_field">
+                        <label for="source_id">Source ID</label>
+                        <input id="source_id" type="text" placeholder="Source ID">
+                    </div>
+                </div>
+            </aside>
+
+            <button type="button" id="dashboard_toggle" aria-controls="dashboard" aria-expanded="true"
+                    aria-label="Collapse dashboard" title="Collapse dashboard">‹</button>
+            <header class="view_toolbar">
+                <strong id="view_title">Graph view</strong>
+                <span id="view_stats" aria-live="polite"></span>
+                <form id="node_finder" role="search" aria-label="Node Finder">
+                    <input id="find_id" type="search" inputmode="numeric" pattern="[0-9]+" required
+                           placeholder="Node ID" aria-label="Node ID" title="Enter a numeric node ID" disabled>
+                    <button type="submit" disabled>Find node</button>
+                </form>
+                <button type="button" id="reset_highlights" title="Clear all highlights" disabled>Reset</button>
+                <div id="zoom_tools" hidden>
+                    <button id="zoom_out" aria-label="Zoom out">−</button>
+                    <button id="zoom_fit" title="Fit graph">Fit</button>
+                    <button id="zoom_in" aria-label="Zoom in">+</button>
+                </div>
+            </header>
+            <section id="viewport" aria-label="Visualization view">
+                <svg preserveAspectRatio="none" id="background" width="100%" height="100%">
+                    <g id="timeline"></g>
+                    <g id="display"></g>
+                </svg>
+                <svg id="network" width="100%" height="100%" aria-label="Directed graph">
+                    <defs>
+                        <marker id="arrow" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto" markerUnits="userSpaceOnUse">
+                            <path d="M0 0L8 4L0 8Z" fill="#607994"/>
+                        </marker>
+                    </defs>
+                    <g id="network_layer"></g>
+                </svg>
+                <div id="empty_view">Select a dataset and click Visualize.</div>
+            </section>
+            <section id="time_panel" aria-label="Timeline">
+                <header>
+                    <strong>Timeline</strong>
+                    <span id="period"></span>
+                    <div id="navigation" hidden>
+                        <button id="previous" aria-label="Previous interval">‹</button>
+                        <input id="jump" type="number" min="1" aria-label="Interval number">
+                        <span id="total"></span>
+                        <button id="next" aria-label="Next interval">›</button>
+                    </div>
+                </header>
+                <div id="static_range" hidden>
+                    <div>Start time<strong id="static_start"></strong><small id="start_utc"></small></div>
+                    <div id="range_slider" role="group" aria-label="Time Range">
+                        <div class="range_track"></div>
+                        <input type="range" id="range_start" aria-label="Start time" step="1">
+                        <input type="range" id="range_end" aria-label="End time" step="1">
+                    </div>
+                    <div>End time<strong id="static_end"></strong><small id="end_utc"></small></div>
+                </div>
+                <div id="bins"></div>
+                <div id="axis"></div>
+            </section>
+        </main>
+    </div>
+    <dialog id="not_found" aria-labelledby="missing_title" aria-describedby="missing_message">
+        <h3 id="missing_title">Node not found</h3>
+        <p id="missing_message"></p>
+        <form method="dialog"><button class="ui primary button" autofocus>OK</button></form>
+    </dialog>
+    <dialog id="node_dialog" aria-labelledby="node_heading">
+        <header>
+            <h3 id="node_heading">Node Info</h3>
+            <form method="dialog"><button aria-label="Close node details" autofocus>×</button></form>
+        </header>
+        <p>Node ID: <strong id="node_id"></strong></p>
+        <section id="node_attributes" hidden>
+            <h4>Node Attributes</h4>
+            <table><tbody id="node_values"></tbody></table>
+        </section>
+    </dialog>
+    <dialog id="edge_dialog" aria-labelledby="edge_heading">
+        <header>
+            <h3 id="edge_heading"></h3>
+            <form method="dialog"><button aria-label="Close edge details" autofocus>×</button></form>
+        </header>
+        <p id="edge_count"></p>
+        <table>
+            <thead><tr><th>Direction</th><th>Unix timestamp (s)</th></tr></thead>
+            <tbody id="edge_events"></tbody>
+        </table>
+    </dialog>
+    <dialog id="upload_dialog" aria-labelledby="upload_title">
+        <h2 id="upload_title">Upload Dataset</h2>
+        <form id="upload_form" class="ui form">
+            <div class="upload_layout">
+                <div class="upload_inputs">
+                    <div class="required field">
+                        <label for="upload_dataset_name">dataset_name</label>
+                        <input type="text" id="upload_dataset_name" name="dataset_name" required autofocus>
+                    </div>
+                    <div class="required field">
+                        <label for="event_file">eventstream</label>
+                        <input type="file" id="event_file" name="eventstream" accept=".csv" aria-describedby="upload_common_help event_file_help" required>
+                    </div>
+                    <div class="field">
+                        <label for="node_attr_file">node_attr (optional)</label>
+                        <input type="file" id="node_attr_file" name="node_attr" accept=".csv" aria-describedby="upload_common_help node_attr_file_help">
+                    </div>
+                </div>
+                <section class="upload_requirements" aria-labelledby="upload_rules_title">
+                    <h3 id="upload_rules_title">File requirements</h3>
+                    <p id="upload_common_help">All files must be in CSV (.csv) format.</p>
+                    <h4>eventstream</h4>
+                    <ul id="event_file_help" class="upload_file_help">
+                        <li>Start with a data row. No header is required.</li>
+                        <li>Each row has three columns, read in order as <code>source</code>, <code>target</code>, and <code>timestamp</code>.</li>
+                        <li><code>source</code> and <code>target</code> must be integers of 1 or greater.</li>
+                        <li><code>timestamp</code> must be an integer Unix timestamp in seconds.</li>
+                    </ul>
+                    <h4>node_attr</h4>
+                    <ul id="node_attr_file_help" class="upload_file_help">
+                        <li>Start row 1 with <code>node_id</code>, followed by optional attribute names.</li>
+                        <li>Row 2 specifies a type per column. Use <code>int</code> for node_id and <code>int</code>, <code>float</code> or <code>str</code> for attributes.</li>
+                        <li>From row 3, use unique original IDs from the eventstream. Fill every cell. Omitted nodes receive null attributes.</li>
+                    </ul>
+                </section>
+            </div>
+            <p id="upload_error" role="alert" hidden></p>
+            <div class="upload_actions">
+                <button type="button" id="cancel_upload" class="ui button">Cancel</button>
+                <button type="submit" id="submit_upload" class="ui primary button">Upload Dataset</button>
+            </div>
+        </form>
+    </dialog>
+    <!-- Semantic UI -->
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/semantic-ui@2.5.0/dist/semantic.min.js"></script>
+    <!-- D3.js -->
+    <script src="https://d3js.org/d3.v5.min.js"></script>
+    <!-- my js -->
+    <script type="module" src="/ui/main.js"></script>
+    <script type="module" src="/ui/upload.js"></script>
+</body>
+</html>

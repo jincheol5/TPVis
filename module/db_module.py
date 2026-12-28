@@ -1,3 +1,4 @@
+import pandas as pd
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
@@ -34,9 +35,11 @@ class MongoDBManager:
             "_id": str (dataset_name),
             "dataset_name": str,
             "n_node": int,
+            "n_edge": int,
             "n_event": int,
             "n_self_loop": int,
-            "n_duplicate_event": int,
+            "start_time": int,
+            "end_time": int,
             "node_map": list[int]
         }
         """
@@ -78,3 +81,50 @@ class MongoDBManager:
             collection.insert_many(node_attr_list,ordered=False) # ordered=False: 중복 _id 있으면 skip
         except PyMongoError as e:
             print(e)
+
+    def get_all_dataset_name(self):
+        """
+        """
+        try:
+            return self.db["graph"].distinct("_id")
+        except PyMongoError as e:
+            print(e)
+            return None
+
+    def get_graph_info(self,dataset_name:str):
+        """
+        """
+        data=None
+        try:
+            collection=self.db["graph"]
+            data=collection.find_one({"_id":dataset_name})
+        except PyMongoError as e:
+            print(e)
+        return data
+
+    def get_event_list(self,dataset_name:str)->list[tuple]|None:
+        """
+        시간순으로 정렬된 (src, dst, t) 튜플 리스트 반환
+        """
+        data=None
+        try:
+            collection=self.db["event"]
+            cursor=collection.find(
+                {"dataset_name":dataset_name},
+                {"_id":0,"src": 1,"dst":1,"t":1}
+            ).sort("t",1)
+            data=[(d["src"],d["dst"],d["t"]) for d in cursor]
+        except PyMongoError as e:
+            print(e)
+        return data
+
+    def get_node_attr_list(self,dataset_name:str)->list[dict]|None:
+        try:
+            collection=self.db["node_attr"]
+            return list(collection.find(
+                {"dataset_name":dataset_name},
+                {"_id":0,"dataset_name":0}
+            ).sort("node_id",1))
+        except PyMongoError as e:
+            print(e)
+            return None

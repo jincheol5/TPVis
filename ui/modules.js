@@ -1,4 +1,6 @@
-export function visualize_timeline(response_json,layout_width,timeline_height){
+import {formatTimestamp, labelsOverlap} from "./interval.js";
+
+export function visualize_timeline(response_json,layout_width,timeline_height,format = "raw"){
     const timeline=d3.select("#timeline");
     timeline.selectAll("*").remove();
 
@@ -17,39 +19,17 @@ export function visualize_timeline(response_json,layout_width,timeline_height){
         .attr("stroke-width",2);
 
     // tick + label
-    const formatYear=d3.timeFormat("%Y");
-    const formatDate=d3.timeFormat("%m-%d");
-    const formatTime=d3.timeFormat("%H:%M");
+    const labels = [];
     for(const time of time_axis_list){
         const x=time_axis_pos[time];
-        const date=new Date(time*1000);
-        
-        // year
-        timeline.append("text")
+        const label = timeline.append("text")
             .attr("x",x)
-            .attr("y",axis_y-50)
-            .attr("text-anchor","middle")
-            .attr("font-size",10)
+            .attr("y",axis_y-18)
+            .attr("text-anchor",x === 0 ? "start" : x === layout_width ? "end" : "middle")
+            .attr("font-size",11)
             .attr("fill","#555")
-            .text(formatYear(date));
-
-        // date
-        timeline.append("text")
-            .attr("x",x)
-            .attr("y",axis_y-36)
-            .attr("text-anchor","middle")
-            .attr("font-size",10)
-            .attr("fill","#555")
-            .text(formatDate(date));
-
-        // time
-        timeline.append("text")
-            .attr("x",x)
-            .attr("y",axis_y-22)
-            .attr("text-anchor","middle")
-            .attr("font-size",10)
-            .attr("fill","#555")
-            .text(formatTime(date));
+            .text(formatTimestamp(time, format));
+        labels.push(label.node());
 
         // tick
         timeline.append("line")
@@ -60,8 +40,10 @@ export function visualize_timeline(response_json,layout_width,timeline_height){
             .attr("stroke","black")
             .attr("stroke-width",2);
     }
+    if (labelsOverlap(labels)) {
+        for (const label of labels.slice(1, -1)) label.remove();
+    }
 }
-
 
 export function visualize_display(response_json,layout_height){
     // get display svg
@@ -115,6 +97,7 @@ export function visualize_display(response_json,layout_height){
 
         display.append("circle")
             .attr("id","node_event_"+event.id)
+            .attr("data-node-id",event.node_id)
             .attr("cx",x)
             .attr("cy",y)
             .attr("r",3)
@@ -152,6 +135,7 @@ export function visualize_display(response_json,layout_height){
                 d3.select("body")
                     .append("div")
                     .attr("id",tooltip_id)
+                    .attr("class","node-tooltip path-selection")
                     .style("position","absolute")
                     .style("background","white")
                     .style("border","1px solid gray")

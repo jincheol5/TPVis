@@ -1,4 +1,4 @@
-import pandas as pd
+from typing import Optional
 
 class TemporalGraph:
     """
@@ -7,30 +7,25 @@ class TemporalGraph:
     - Homogeneous
     """
     def __init__(self):
-        self.eventstream_df=None
-        self.init_adj()
+        self.dataset_name=None
+        self.graph_info=None
+        self.event_list=None
+        self.node_attr_list=None
 
-    def init_adj(self):
-        # set/initialize incoming, outcoming adj for GNN
-        self.in_adj=[[] for _ in range(self.n_node+1)]
-        self.in_adj_t=[[] for _ in range(self.n_node+1)]
+    def set_dataset(self,
+            dataset_name:str,
+            graph_info:dict,
+            event_list:list[tuple],
+            node_attr_list:Optional[list[dict]]
+        ):
+        self.dataset_name=dataset_name
+        self.graph_info=graph_info
+        self.event_list=event_list
+        self.node_attr_list=node_attr_list
 
-        self.out_adj=[[] for _ in range(self.n_node+1)]
-        self.out_adj_t=[[] for _ in range(self.n_node+1)]
-
-    def set_eventstream_df(self,eventstream_df:pd.DataFrame):
-        self.eventstream_df=eventstream_df
-        self.n_node=int(max(eventstream_df["src"].max(),eventstream_df["dst"].max()))
-        self.n_event=len(eventstream_df)
-        self.n_self_loop=(eventstream_df["src"]==eventstream_df["dst"]).sum()
-        self.n_duplicate_event=eventstream_df.duplicated(subset=["src","dst","t"],keep="first").sum()
-
-        # set adj
-        for src,dst,t in eventstream_df.itertuples(index=False,name=None):
-            # in_adj 
-            self.in_adj[dst].append(src)
-            self.in_adj_t[dst].append(t)
-
-            # out_adj
-            self.out_adj[src].append(dst)
-            self.out_adj_t[src].append(t)
+    def get_event_arr_list(self):
+        """
+        timestamp 기준으로 오름차순 정렬된 2차원 배열 형태로 반환
+        """
+        # DB에서 이미 timestamp 순으로 조회한 이벤트를 사용한다.
+        return [list(event) for event in self.event_list]

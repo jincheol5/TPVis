@@ -1,51 +1,63 @@
+import codecs
 import csv
-import io
+import math
 import pandas as pd
 import numpy as np
 from fastapi import UploadFile
 
 class DataUtils:
     @staticmethod
-    def validate_node_attr(
-            node_attr:UploadFile,
-            n_node:int
-        )->bool:
-        """
-        node_attr file 검증
-
-        검증 내용:
-        - 첫 번째 행은 속성 이름 행으로, 속성 이름이 하나 이상 있어야 하고 각 이름은 빈 문자열이거나 공백만으로 이루어져 있으면 안 됩니다.
-        - 두 번째 행은 자료형 행으로, string, integer, float 중 하나여야 합니다.
-        - 세 번째 행부터는 실제 속성 값들입니다.
-        - 각 데이터 행의 열 수가 속성 이름 개수와 같아야 합니다.
-        - 데이터 행 개수가 노드 개수와 같아야 합니다.
-        """
-        allowed_types={"string","integer","float"}
-        stream=io.TextIOWrapper(node_attr.file,encoding="utf-8-sig",newline="")
+    def convert_node_attr_to_df(node_attr:UploadFile,eventstream_df:pd.DataFrame)->pd.DataFrame:
+        """원본 ID로 속성을 검증하고 누락된 노드는 마지막에 추가한다."""
+        # Python 3.10의 SpooledTemporaryFile에는 TextIOWrapper가 요구하는 readable()이 없다.
+        stream=codecs.iterdecode(iter(node_attr.file.readline,b""),"utf-8-sig")
         try:
             rows=csv.reader(stream,strict=True)
-            names=next(rows,[])
-            if not names or any(not name.strip() for name in names):
-                return False
+            names=[name.strip() for name in next(rows,[])]
+            if not names or names[0]!="node_id":
+                raise ValueError("The first column must be node_id.")
+            if not all(names) or len(set(names))!=len(names):
+                raise ValueError("Column names must be nonempty and unique.")
+            if {"_id","dataset_name"}.intersection(names):
+                raise ValueError("_id and dataset_name are reserved fields.")
 
-            types=[item.strip() for item in next(rows,[])]
-            if len(types)!=len(names) or not allowed_types.issuperset(types):
-                return False
+            types=[kind.strip() for kind in next(rows,[])]
+            converters={"int":int,"float":float,"str":str}
+            if len(types)!=len(names) or any(kind not in converters for kind in types):
+                raise ValueError("Row 2 must specify int, float or str for each column.")
+            if types[0]!="int":
+                raise ValueError("node_id must have type int.")
 
-            count=0
-            for count,row in enumerate(rows,1):
+            remaining=set(eventstream_df["src"]).union(eventstream_df["dst"])
+            records=[]
+            for line,row in enumerate(rows,3):
                 if len(row)!=len(names):
-                    return False
-                for kind,value in zip(types,row):
-                    if kind=="integer":
-                        int(value)
-                    elif kind=="float":
-                        float(value)
-            return count==n_node
-        except (ValueError,csv.Error):
-            return False
+                    raise ValueError(f"Row {line} must have {len(names)} columns.")
+                record=[]
+                for name,kind,raw in zip(names,types,row):
+                    if not raw.strip():
+                        raise ValueError(f"Missing value at row {line}, column {name}.")
+                    try:
+                        value=converters[kind](raw)
+                    except ValueError as e:
+                        raise ValueError(f"Invalid {kind} at row {line}, column {name}.") from e
+                    if kind=="float" and not math.isfinite(value):
+                        raise ValueError(f"Non-finite float at row {line}, column {name}.")
+                    if kind=="int" and not -(2**63)<=value<2**63:
+                        raise ValueError(f"Integer outside int64 range at row {line}, column {name}.")
+                    record.append(value)
+                if record[0] not in remaining:
+                    raise ValueError(f"Unknown or duplicate node_id at row {line}.")
+                remaining.remove(record[0])
+                records.append(record)
+
+            for node_id in sorted(remaining):
+                records.append([node_id]+[None]*(len(names)-1))
+            # 숫자 속성의 None이 NaN으로 바뀌지 않도록 한다.
+            return pd.DataFrame(records,columns=names,dtype=object)
+        except (csv.Error,UnicodeDecodeError) as e:
+            raise ValueError("Expected a UTF-8 CSV file.") from e
         finally:
-            stream.detach()
             node_attr.file.seek(0)
 
     @staticmethod
@@ -70,26 +82,15 @@ class DataUtils:
         return eventstream_df,node_map
 
     @staticmethod
-    def convert_node_attr_to_df(node_attr:UploadFile)->pd.DataFrame:
-        stream=io.TextIOWrapper(node_attr.file,encoding="utf-8-sig",newline="")
-        try:
-            rows=csv.reader(stream,strict=True)
-            names=next(rows)
-            types=next(rows)
-            dtype_map={"string":"string","integer":"int64","float":"float64"}
-            df=pd.DataFrame(rows,columns=names)
-            return df.astype({
-                name:dtype_map[kind.strip()]
-                for name,kind in zip(names,types)
-            })
-        finally:
-            stream.detach()
-            node_attr.file.seek(0)
-
-    @staticmethod
-    def convert_node_attr_df_to_dict_list(node_attr_df:pd.DataFrame,dataset_name:str)->list[dict]:
+    def convert_node_attr_df_to_dict_list(
+            node_attr_df:pd.DataFrame,
+            node_map:list[int],
+            dataset_name:str
+        )->list[dict]:
+        remap={original_id:i for i,original_id in enumerate(node_map[1:],1)}
         node_attr_list=node_attr_df.to_dict(orient="records")
-        for node_id,record in enumerate(node_attr_list,start=1):
+        for record in node_attr_list:
+            node_id=remap[record["node_id"]]
             record.update(_id=f"{dataset_name}_{node_id}",dataset_name=dataset_name,node_id=node_id)
         return node_attr_list
 
@@ -107,7 +108,3 @@ class DataUtils:
             }
             for src,dst,t in eventstream_df[["src","dst","t"]].itertuples(index=False,name=None)
         ]
-
-    @staticmethod
-    def convert_df_to_tuple_list(graph_df:pd.DataFrame)->list[tuple]:
-        return list(graph_df.itertuples(index=False,name=None))

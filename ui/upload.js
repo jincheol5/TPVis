@@ -1,3 +1,4 @@
+import {listDatasetNames, uploadDataset} from "./api.js";
 const uploadDialog = document.getElementById("upload_dialog");
 const uploadForm = document.getElementById("upload_form");
 const uploadError = document.getElementById("upload_error");
@@ -39,17 +40,9 @@ uploadForm.addEventListener("submit", async (event) => {
     submitUpload.textContent = "Uploading…";
 
     try {
-        const response = await fetch("http://127.0.0.1:8000/upload_dataset", {
-            method: "POST",
-            body: files
-        });
-        const result = await response.json();
-        if (!response.ok) {
-            throw new Error(typeof result.detail === "string" ? result.detail : "Upload failed.");
-        }
-        const existing = Array.from(document.getElementById("dataset_select").options,
-            option => option.value).filter(Boolean);
-        update_dataset_dropdown([...new Set([...existing, result.dataset_name])], result.dataset_name);
+        await uploadDataset(files);
+        const name = files.get("dataset_name");
+        await refreshDatasetDropdown(name);
         uploadDialog.close();
     } catch (error) {
         uploadError.textContent = error instanceof TypeError
@@ -63,26 +56,29 @@ uploadForm.addEventListener("submit", async (event) => {
     }
 });
 
-function update_dataset_dropdown(dataset_list, selected_dataset){
-    const dataset_select=document.getElementById("dataset_select");
-
-    // 1. 기존 옵션 초기화
-    dataset_select.innerHTML="";
-
-    // 2. 기본 옵션 추가
-    const default_option=document.createElement("option");
-    default_option.value="";
-    default_option.disabled=true;
-    default_option.textContent="Select Dataset";
-    dataset_select.appendChild(default_option);
-
-    // 3. datasets로 옵션 생성
-    dataset_list.forEach((name)=>{
-        const option=document.createElement("option");
-        option.value=name;
-        option.textContent=name;
-        dataset_select.appendChild(option);
-    });
-
-    dataset_select.value = selected_dataset ?? "";
+let refreshVersion = 0;
+async function refreshDatasetDropdown(selectedName) {
+    const version = ++refreshVersion;
+    const names = await listDatasetNames();
+    if (version !== refreshVersion) return;
+    const select = document.getElementById("dataset_select");
+    const previous = select.value;
+    // Reserve the local demo option even if MongoDB also contains "demo".
+    const options = [new Option("Select Dataset", ""), new Option("Demo Graph", "demo")];
+    options[0].disabled = true;
+    for (const name of new Set(names)) {
+        const option = new Option(name, name === "demo" || name.startsWith("db:") ? "db:" + name : name);
+        option.dataset.serverName = name;
+        options.push(option);
+    }
+    select.replaceChildren(...options);
+    select.value = previous;
+    if (selectedName !== undefined) {
+        const uploaded = options.find(option => option.dataset.serverName === selectedName);
+        if (!uploaded) throw new Error("The uploaded dataset was not found in the server list.");
+        select.value = uploaded.value;
+        select.dispatchEvent(new Event("change"));
+    }
 }
+
+refreshDatasetDropdown().catch(error => console.warn("Dataset list unavailable.", error));
