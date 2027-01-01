@@ -13,6 +13,10 @@ export function intervalBoundary(start, unit, count, index = 1) {
     return date.getTime() / 1000;
 }
 
+export function intervalSeconds(start, end, unit, step) {
+    return unit === "split" ? (end - start) / step : intervalBoundary(start, unit, step) - start;
+}
+
 export function intervalLimit(start, unit, end = intervalBoundary(start, "year", 10)) {
     if (end <= start) return 0;
     if (unit in secondsPerUnit) return Math.floor((end - start) / secondsPerUnit[unit]);
@@ -24,11 +28,29 @@ export function intervalLimit(start, unit, end = intervalBoundary(start, "year",
     return intervalBoundary(start, unit, count) > end ? count - 1 : count;
 }
 
-const formatLengths = {year: 4, month: 7, day: 10, hour: 13, minute: 16, second: 19};
-
 export function formatTimestamp(seconds, format = "raw") {
     if (format === "raw") return String(seconds);
-    return new Date(seconds * 1000).toISOString().slice(0, formatLengths[format]).replace("T", " ");
+    return new Date(seconds * 1000).toISOString().slice(0, rangeFormats[format].length).replace("T", " ");
+}
+
+export const rangeFormats = {
+    year: "YYYY", month: "YYYY-MM", day: "YYYY-MM-DD", hour: "YYYY-MM-DD HH",
+    minute: "YYYY-MM-DD HH:mm", second: "YYYY-MM-DD HH:mm:ss", raw: "Unix seconds"
+};
+
+// An edited end includes the last second of the entered UTC period.
+export function parseRangeTime(value, format, isEnd = false) {
+    if (!value.trim()) return NaN;
+    if (format === "raw") {
+        const seconds = Number(value);
+        return Number.isFinite(new Date(seconds * 1000).getTime()) ? seconds : NaN;
+    }
+    const length = rangeFormats[format].length;
+    if (value.length !== length) return NaN;
+    const full = value + "0000-01-01 00:00:00".slice(length);
+    const start = Date.parse(full.replace(" ", "T") + "Z") / 1000;
+    if (!Number.isFinite(start) || formatTimestamp(start, format) !== value) return NaN;
+    return isEnd ? intervalBoundary(start, format, 1) - 1 : start;
 }
 
 export function labelsOverlap(labels) {

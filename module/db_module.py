@@ -1,5 +1,5 @@
 import pandas as pd
-from pymongo import MongoClient
+from pymongo import MongoClient, timeout
 from pymongo.errors import PyMongoError
 
 class MongoDBManager:
@@ -8,6 +8,9 @@ class MongoDBManager:
         self.connect_db(port=port)
 
     def connect_db(self,port:int=27017):
+        """
+        MongoClient는 DB 연결에 성공하지 않아도 객체 생성이 가능
+        """
         try:
             self.client=MongoClient(f"mongodb://127.0.0.1:{port}/")
             self.db=self.client["TPVis"]
@@ -16,6 +19,14 @@ class MongoDBManager:
 
     def disconnect_db(self):
         self.client.close()
+
+    def is_connected(self)->bool:
+        try:
+            with timeout(2):
+                self.client.admin.command("ping")
+            return True
+        except PyMongoError:
+            return False
 
     def set_dataset_collection(self):
         collection_names=[

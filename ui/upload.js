@@ -1,4 +1,4 @@
-import {listDatasetNames, uploadDataset} from "./api.js";
+import {checkDatabase, listDatasetNames, uploadDataset} from "./api.js?v=26";
 const uploadDialog = document.getElementById("upload_dialog");
 const uploadForm = document.getElementById("upload_form");
 const uploadError = document.getElementById("upload_error");
@@ -63,22 +63,29 @@ async function refreshDatasetDropdown(selectedName) {
     if (version !== refreshVersion) return;
     const select = document.getElementById("dataset_select");
     const previous = select.value;
-    // Reserve the local demo option even if MongoDB also contains "demo".
-    const options = [new Option("Select Dataset", ""), new Option("Demo Graph", "demo")];
+    const options = [new Option("Select Dataset", "")];
     options[0].disabled = true;
-    for (const name of new Set(names)) {
-        const option = new Option(name, name === "demo" || name.startsWith("db:") ? "db:" + name : name);
-        option.dataset.serverName = name;
-        options.push(option);
-    }
+    for (const name of new Set(names)) options.push(new Option(name, name));
     select.replaceChildren(...options);
     select.value = previous;
     if (selectedName !== undefined) {
-        const uploaded = options.find(option => option.dataset.serverName === selectedName);
+        const uploaded = options.find(option => option.value === selectedName);
         if (!uploaded) throw new Error("The uploaded dataset was not found in the server list.");
         select.value = uploaded.value;
         select.dispatchEvent(new Event("change"));
     }
 }
 
-refreshDatasetDropdown().catch(error => console.warn("Dataset list unavailable.", error));
+const dbStatus = document.getElementById("db_status");
+async function updateDatabaseStatus() {
+    const connected = await checkDatabase().catch(() => false);
+    if (dbStatus.dataset.connected !== String(connected)) {
+        dbStatus.dataset.connected = String(connected);
+        dbStatus.textContent = connected ? "Connected" : "Disconnected";
+        if (connected) {
+            refreshDatasetDropdown().catch(error => console.warn("Dataset list unavailable.", error));
+        }
+    }
+    setTimeout(updateDatabaseStatus, 5000);
+}
+updateDatabaseStatus();

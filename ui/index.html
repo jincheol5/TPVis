@@ -6,7 +6,7 @@
     <!-- Semantic UI -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/semantic-ui@2.5.0/dist/semantic.min.css">
     <!-- my css -->
-    <link rel="stylesheet" href="/ui/style.css"/>
+    <link rel="stylesheet" href="/ui/style.css?v=27"/>
 </head>
 <body>
     <div class="container">
@@ -15,13 +15,16 @@
             <div class="logo">
                 <h2>TPVis</h2>
             </div>
+            <section class="section db_section" aria-labelledby="db_title">
+                <h4 id="db_title">DB</h4>
+                <span id="db_status" role="status" aria-label="DB connection">Checking…</span>
+            </section>
             <div class="section">
                 <h4>Dataset</h4>
                 <div class="ui form">
                     <div class="field">
                         <select class="ui dropdown" id="dataset_select" aria-label="Dataset" style="width:100%">
                             <option value="" selected disabled>Select Dataset</option>
-                            <option value="demo">Demo Graph</option>
                         </select>
                     </div>
                     <div class="field">
@@ -32,7 +35,7 @@
                     </div>
                 </div>
                 <section class="dataset_info" aria-labelledby="dataset_info_title">
-                    <h5 id="dataset_info_title">Dataset Info <span id="demo_badge" hidden>Demo</span></h5>
+                    <h5 id="dataset_info_title">Dataset Info</h5>
                     <dl>
                         <dt>Nodes</dt><dd id="info_nodes">0</dd>
                         <dt>Edge events</dt><dd id="info_events">0</dd>
@@ -89,6 +92,13 @@
                 </div>
                 <div class="ui form" id="path_settings">
                     <div class="field">
+                        <label for="path_method">Visualization Method</label>
+                        <select class="ui dropdown" id="path_method" style="width:100%">
+                            <option value="sequence" selected>Sequence</option>
+                            <option value="tree">Tree</option>
+                        </select>
+                    </div>
+                    <div class="field">
                         <label for="path_type">Temporal Path</label>
                         <select class="ui dropdown" id="path_type" style="width:100%">
                             <option value="foremost">Foremost Path</option>
@@ -98,9 +108,23 @@
                 </div>
                 <div class="ui form">
                     <div class="field" role="group" aria-labelledby="range_label">
-                        <label id="range_label" for="start_time">Time Range</label>
-                        <input id="start_time" type="number" step="any" placeholder="Start Time" aria-label="Start Time">
-                        <input id="end_time" type="number" step="any" placeholder="End Time" aria-label="End Time">
+                        <label id="range_label" for="range_format">Time Range</label>
+                        <select class="ui dropdown" id="range_format" style="width:100%">
+                            <option value="year">Year</option>
+                            <option value="month">Month</option>
+                            <option value="day">Day</option>
+                            <option value="hour">Hour</option>
+                            <option value="minute">Minute</option>
+                            <option value="second">Second</option>
+                            <option value="raw" selected>Raw</option>
+                        </select>
+                        <small id="range_hint"></small>
+                        <div class="settings_children" role="group" aria-labelledby="range_label">
+                            <label class="settings_child_label" for="start_time">Start time</label>
+                            <input id="start_time" type="number" step="any" aria-describedby="range_hint" placeholder="Start Time" aria-label="Start Time">
+                            <label class="settings_child_label" for="end_time">End time</label>
+                            <input id="end_time" type="number" step="any" aria-describedby="range_hint" placeholder="End Time" aria-label="End Time">
+                        </div>
                     </div>
                     <div class="field" id="interval_field">
                         <label id="interval_title" for="interval_unit">Time Interval</label>
@@ -114,8 +138,8 @@
                             <option value="year">Year</option>
                             <option value="split">Equal intervals</option>
                         </select>
-                        <div class="interval_steps" id="manual_steps" role="group" aria-labelledby="interval_title">
-                            <label class="interval_label" for="time_interval">Number of steps</label>
+                        <div class="settings_children" id="manual_steps" role="group" aria-labelledby="interval_title">
+                            <label class="settings_child_label" for="time_interval">Number of steps</label>
                             <div class="interval_control">
                                 <input id="time_interval" type="number" min="0" step="1" required value="1"
                                        aria-describedby="interval_hint">
@@ -123,8 +147,8 @@
                                 <button type="button" id="interval_down" aria-label="Decrease interval">▼</button>
                             </div>
                         </div>
-                        <div class="interval_steps" id="split_steps" hidden>
-                            <label class="interval_label" for="interval_parts">Number of intervals</label>
+                        <div class="settings_children" id="split_steps" hidden>
+                            <label class="settings_child_label" for="interval_parts">Number of intervals</label>
                             <input id="interval_parts" type="number" min="1" step="1" placeholder="Split time range"
                                    aria-describedby="interval_hint">
                         </div>
@@ -144,15 +168,92 @@
                     </div>
                     <div class="field" id="source_field">
                         <label for="source_id">Source ID</label>
-                        <input id="source_id" type="text" placeholder="Source ID">
+                        <input id="source_id" type="number" min="1" step="1" value="1" required placeholder="Source ID">
                     </div>
                 </div>
             </aside>
 
             <button type="button" id="dashboard_toggle" aria-controls="dashboard" aria-expanded="true"
                     aria-label="Collapse dashboard" title="Collapse dashboard">‹</button>
+            <section id="path_tree" hidden aria-label="Path Tree">
+                <header class="view_toolbar">
+                    <strong>Path Tree</strong>
+                    <span id="tree_summary" role="status"></span>
+                    <form id="tree_backward" class="backward_search" role="search" aria-label="Backward search">
+                        <label for="tree_target">Backward</label>
+                        <input id="tree_target" type="search" inputmode="numeric" pattern="[0-9]+" required
+                               placeholder="Node ID" autocomplete="off">
+                        <button type="submit">Search</button>
+                        <button type="reset">Clear</button>
+                    </form>
+                    <div id="tree_zoom" role="group" aria-label="Tree zoom">
+                        <button id="tree_out" type="button" aria-label="Zoom out">−</button>
+                        <output id="tree_scale">100%</output>
+                        <button id="tree_in" type="button" aria-label="Zoom in">+</button>
+                        <button id="tree_fit" type="button">Fit</button>
+                    </div>
+                </header>
+                <div class="tree_legend">
+                    <span>Source</span><span>Intermediate</span><span>Leaf</span><span>Waiting</span>
+                    <span id="tree_hint">Drag to pan</span>
+                </div>
+                <div id="tree_scroll">
+                    <div id="tree_space">
+                        <svg id="tree_plot" aria-label="Aggregated temporal paths">
+                            <g id="tree_scene"></g>
+                        </svg>
+                    </div>
+                </div>
+                <div id="tree_empty" hidden>No reachable destinations in this time range.</div>
+            </section>
+            <section id="sequence" hidden aria-label="Path Sequence">
+                <header>
+                    <strong>Path Sequence</strong>
+                </header>
+                <div class="sequence_tools">
+                    <span id="sequence_summary"></span>
+                    <div>
+                        <label for="path_display">Path Display</label>
+                        <select id="path_display">
+                            <option value="all" selected>All Paths</option>
+                            <option value="maximal">Maximal Paths</option>
+                        </select>
+                    </div>
+                    <div role="group" aria-labelledby="path_sort_label">
+                        <label id="path_sort_label" for="path_sort">Sort paths</label>
+                        <select id="path_sort">
+                            <option value="hop">Hop</option>
+                            <option value="t" selected>Arrival Time</option>
+                        </select>
+                        <select id="path_direction" aria-label="Sort direction">
+                            <option value="asc">Ascending</option>
+                            <option value="desc">Descending</option>
+                        </select>
+                    </div>
+                    <form id="path_search" role="search" aria-label="Destination node search">
+                        <label for="path_node">Destination node</label>
+                        <input id="path_node" type="search" inputmode="numeric" placeholder="Node ID" required
+                               pattern="[0-9]+" autocomplete="off" aria-describedby="path_filter">
+                        <button type="submit">Search</button>
+                        <button type="button" id="path_clear">Clear</button>
+                    </form>
+                </div>
+                <div class="sequence_legend">
+                    <span>Source</span><span>Intermediate</span><span>Destination</span>
+                    <strong id="path_filter" role="status"></strong>
+                    <span id="arrival_format"></span>
+                </div>
+                <div id="sequence_rows"></div>
+                <footer>
+                    <span id="sequence_count" aria-live="polite"></span>
+                    <button id="path_prev" aria-label="Previous paths">‹</button>
+                    <label>Page <input type="number" min="1" id="path_page"></label>
+                    <span id="path_total"></span>
+                    <button id="path_next" aria-label="Next paths">›</button>
+                </footer>
+            </section>
             <header class="view_toolbar">
-                <strong id="view_title">Graph view</strong>
+                <strong id="view_title">Visualization tool</strong>
                 <span id="view_stats" aria-live="polite"></span>
                 <form id="node_finder" role="search" aria-label="Node Finder">
                     <input id="find_id" type="search" inputmode="numeric" pattern="[0-9]+" required
@@ -185,6 +286,7 @@
                 <header>
                     <strong>Timeline</strong>
                     <span id="period"></span>
+                    <output id="tree_time" hidden></output>
                     <div id="navigation" hidden>
                         <button id="previous" aria-label="Previous interval">‹</button>
                         <input id="jump" type="number" min="1" aria-label="Interval number">
@@ -201,6 +303,7 @@
                     </div>
                     <div>End time<strong id="static_end"></strong><small id="end_utc"></small></div>
                 </div>
+                <div id="tree_axis" hidden></div>
                 <div id="bins"></div>
                 <div id="axis"></div>
             </section>
@@ -217,6 +320,7 @@
             <form method="dialog"><button aria-label="Close node details" autofocus>×</button></form>
         </header>
         <p>Node ID: <strong id="node_id"></strong></p>
+        <p id="path_arrival" hidden></p>
         <section id="node_attributes" hidden>
             <h4>Node Attributes</h4>
             <table><tbody id="node_values"></tbody></table>
@@ -282,7 +386,7 @@
     <!-- D3.js -->
     <script src="https://d3js.org/d3.v5.min.js"></script>
     <!-- my js -->
-    <script type="module" src="/ui/main.js"></script>
-    <script type="module" src="/ui/upload.js"></script>
+    <script type="module" src="/ui/main.js?v=28"></script>
+    <script type="module" src="/ui/upload.js?v=26"></script>
 </body>
 </html>

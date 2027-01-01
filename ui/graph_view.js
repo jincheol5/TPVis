@@ -3,6 +3,7 @@ import {formatTimestamp, labelsOverlap} from "./interval.js";
 import {aggregate, partition} from "./snapshots.js";
 
 const el = id => document.getElementById(id);
+const initialTitle = el("view_title").textContent;
 const svg = el("network");
 const layer = el("network_layer");
 const bars = el("bins");
@@ -112,7 +113,7 @@ export function clearView(path = false) {
     el("zoom_tools").hidden = el("navigation").hidden = true;
     el("background").style.display = path ? "block" : "none";
     svg.style.display = path ? "none" : "block";
-    el("view_title").textContent = path ? "Path" : "Graph view";
+    el("view_title").textContent = path ? "Path" : initialTitle;
     el("empty_view").hidden = path;
     el("empty_view").textContent = "Select a dataset and click Visualize.";
 }
@@ -283,8 +284,14 @@ function edgeLabel(edge) {
 }
 
 function showNode(node) {
-    el("node_id").textContent = node.id;
-    const attributes = series.attributes?.get(node.id) ?? [];
+    showNodeDetails(node.id, series.attributes);
+}
+
+export function showNodeDetails(id, nodeAttributes, arrival = "") {
+    el("path_arrival").hidden = !arrival;
+    el("path_arrival").textContent = arrival;
+    el("node_id").textContent = id;
+    const attributes = nodeAttributes?.get(id) ?? [];
     const body = el("node_values");
     body.replaceChildren();
     el("node_attributes").hidden = !attributes.length;
