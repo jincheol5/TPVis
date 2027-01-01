@@ -83,16 +83,14 @@ class GraphAlgorithm:
         )->list[list[list[int|float]]]:
         """
         Aggregate → Maximal
+
         get_temporal_path_list의 결과를 목적지별로 집계한다.
         첫 구간은 시작 시각도 포함하며 각 구간은 오른쪽 경계를 포함한다.
-        같은 구간의 이동은 [구간 시작 노드,마지막 도착 노드,구간 종료 시각]으로
-        합치고, 이동 전 빈 구간은 [node,node,구간 종료 시각]으로 표시한다.
+        같은 구간의 이동은 [구간 시작 노드,마지막 도착 노드,구간 종료 시각]으로 합치고, 
+        이동 전 빈 구간은 [node,node,구간 종료 시각]으로 표시한다.
         마지막 구간의 종료 시각은 end_time이다.
         집계 후 다른 경로의 접두 경로인 경우 해당 목적지의 목록을 비운다.
         """
-        if time_interval<=0 or end_time<start_time:
-            raise ValueError("Invalid aggregation interval")
-
         def boundary(i):
             return start_time+i*time_interval
 
@@ -102,8 +100,6 @@ class GraphAlgorithm:
                 continue
             steps=aggregated[dst]
             for src,node,t in path:
-                if not start_time<=t<=end_time:
-                    raise ValueError("Path arrival is outside the aggregation range")
                 # 균등 분할의 부동소수점 오차로 경계 이벤트가 다음 구간에 들어가지 않도록 한다.
                 index=max(1,ceil(nextafter((t-start_time)/time_interval,0)))
                 if index==len(steps):
