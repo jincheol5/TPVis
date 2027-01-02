@@ -1,6 +1,7 @@
 import {drawParallel, nodeOrder} from "./parallel.js";
 import {formatTimestamp, labelsOverlap} from "./interval.js";
 import {aggregate, partition} from "./snapshots.js";
+import {bindBackward} from "./backward.js";
 
 const el = id => document.getElementById(id);
 const initialTitle = el("view_title").textContent;
@@ -18,6 +19,7 @@ export function setGraphFormat(format) {
 
 const finder = el("node_finder");
 const query = el("find_id");
+const backward = el("static_backward");
 
 function setFinderMode(parallel) {
     finder.setAttribute("aria-label", parallel ? "Find event" : "Node Finder");
@@ -33,6 +35,7 @@ const resetHighlights = el("reset_highlights");
 resetHighlights.onclick = () => resetFinder(true);
 
 export function resetFinder(enabled) {
+    if (!backward.hidden) backward.reset();
     resetHighlights.disabled = !enabled;
     for (const node of el("display").querySelectorAll("circle.selected")) {
         node.classList.remove("selected");
@@ -103,6 +106,7 @@ export function clearView(path = false) {
     setStaticView(false);
     setFinderMode(false);
     resetFinder(false);
+    backward.hidden = true;
     series = null;
     svg.classList.remove("parallel");
     el("time_panel").classList.remove("parallel");
@@ -118,8 +122,7 @@ export function clearView(path = false) {
     el("empty_view").textContent = "Select a dataset and click Visualize.";
 }
 
-export function showGraph(data, name, start, end, unit, step, format = "raw", method = "animation", ordering = "id") {
-    const {events, attributes} = data;
+function prepareGraph(method) {
     const parallel = method === "timeline";
     setFinderMode(parallel);
     svg.classList.toggle("parallel", parallel);
@@ -127,10 +130,48 @@ export function showGraph(data, name, start, end, unit, step, format = "raw", me
     d3.select(svg).on(".zoom", null).property("__zoom", d3.zoomIdentity);
     layer.removeAttribute("transform");
     resetFinder(true);
-    timeFormat = format;
+    backward.hidden = true;
     setStaticView(method === "static");
     svg.style.display = "block";
     el("background").style.display = "none";
+}
+
+function highlightStaticPath(id) {
+    // Use the API's destination path, including destinations hidden as prefixes.
+    // Following incoming edges in the merged graph could mix unrelated paths.
+    const path = id === null ? [] : series.paths[id];
+    if (id !== null && !path?.length) return false;
+    const nodes = new Set();
+    const edges = new Set();
+    for (const [from, to] of path) {
+        nodes.add(from);
+        nodes.add(to);
+        edges.add(from + ":" + to);
+    }
+    const root = d3.select(layer);
+    root.selectAll(".node").classed("backward", node => nodes.has(node.id));
+    root.selectAll(".edge").classed("backward", ({source, target, reciprocal}) =>
+        edges.has(source.id + ":" + target.id) ||
+        (reciprocal && edges.has(target.id + ":" + source.id)));
+    return true;
+}
+
+export function showStaticPaths(events, data, paths, source, type, start, end) {
+    prepareGraph("static");
+    series = {static: true, attributes: data.attributes, source, paths};
+    backward.hidden = false;
+    bindBackward(backward, source, data.nodes, highlightStaticPath);
+    updateStaticRange(start, end);
+    el("view_title").textContent = type === "foremost" ? "Static / Foremost Path" : "Static / Shortest Path";
+    renderForce(events);
+    if (!events.length) el("empty_view").textContent = "No reachable destinations in this time range.";
+}
+
+export function showGraph(data, name, start, end, unit, step, format = "raw", method = "animation", ordering = "id") {
+    const {events, attributes} = data;
+    const parallel = method === "timeline";
+    prepareGraph(method);
+    timeFormat = format;
     if (method === "static") {
         series = {static: true, attributes};
         updateStaticRange(start, end);
@@ -272,10 +313,14 @@ el("previous").onclick = () => navigate(-1);
 el("next").onclick = () => navigate(1);
 jump.onchange = () => navigate();
 
+function nodeRadius(node) {
+    return node.id === series.source ? 20 : 14;
+}
+
 function edgePath({source: a, target: b}) {
     if (a === b) return `M${a.x-9},${a.y-10}c-32,-42 50,-42 18,0`;
     const dx = b.x - a.x, dy = b.y - a.y;
-    const f = 15 / Math.max(1, Math.hypot(dx, dy));
+    const f = (nodeRadius(b) + 1) / Math.max(1, Math.hypot(dx, dy));
     return `M${a.x},${a.y}L${b.x-dx*f},${b.y-dy*f}`;
 }
 
@@ -365,7 +410,8 @@ function layout(nodes, links) {
     edges.append("path").attr("class", "edge_hit");
     const groups = root.selectAll(".node").data(nodes).enter().append("g").attr("class","node")
         .attr("aria-label", n => "Node " + n.id).call(enableDetails, showNode);
-    groups.append("circle").attr("r",14).attr("data-node-id", n => n.id);
+    groups.append("circle").attr("r", nodeRadius).attr("data-node-id", n => n.id)
+        .classed("path_source", n => n.id === series.source);
     groups.append("text").attr("dy","0.35em").text(n => n.id);
     function position() {
         edges.selectAll("path").attr("d",edgePath);

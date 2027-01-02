@@ -1,6 +1,6 @@
-import {maximalPaths} from "./sequence_filter.js";
+import {maximalPaths} from "./sequence_filter.js?v=2";
 import {formatTimestamp} from "./interval.js?v=2";
-import {showNodeDetails} from "./graph_view.js?v=9";
+import {showNodeDetails} from "./graph_view.js?v=12";
 
 const el = id => document.getElementById(id);
 const pageSize = 10;

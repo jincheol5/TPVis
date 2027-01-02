@@ -80,7 +80,9 @@
 #find_id{width:100px;border:1px solid #ccd7e3;border-radius:5px;padding:0 8px;}
 #node_finder button{white-space:nowrap;}
 #reset_highlights:disabled,#node_finder:has(input:disabled){display:none;}
+#network_layer circle.path_source{fill:#087c75;stroke:#055953;stroke-width:2;}
 #network_layer .node circle.find_match{fill:#df263b;r:19px;}
+#network_layer .node circle.path_source.find_match{r:22px;}
 #display circle.find_match{fill:#df263b;r:6px;}
 #not_found form{text-align:right;}
 .view_toolbar button,#navigation button,#jump{
@@ -144,12 +146,18 @@
     padding-top:15px;
 }
 
-.db_section{display:flex;align-items:center;justify-content:space-between;gap:8px;}
-.db_section h4{margin:0;}
-#db_status{display:flex;align-items:center;gap:8px;font-size:13px;color:#dce2e8;}
-#db_status::before{content:"";width:10px;height:10px;border-radius:50%;background:#939da7;}
-#db_status[data-connected="true"]::before{background:#44da83;}
-#db_status[data-connected="false"]::before{background:#ff6166;}
+.db_section h4{margin:0 0 10px;}
+#db_connect label{display:block;margin-bottom:5px;font-size:13px;font-weight:600;}
+.db_controls{display:grid;grid-template-columns:minmax(0,1fr) auto 12px;align-items:center;gap:7px;}
+.db_controls :is(input,button){min-width:0;height:35px;border:0;border-radius:4px;padding:0 8px;}
+.db_controls input{color:#1b1c1d;background:white;appearance:textfield;}
+.db_controls input::-webkit-inner-spin-button{appearance:none;}
+.db_controls button{color:white;background:#2185d0;font-size:13px;font-weight:600;cursor:pointer;}
+.db_controls button:hover{background:#1678c2;}
+.db_controls button:disabled{opacity:.65;cursor:wait;}
+#db_status{width:11px;height:11px;border-radius:50%;background:#939da7;}
+#db_status[data-connected="true"]{background:#44da83;}
+#db_status[data-connected="false"]{background:#ff6166;}
 
 .dataset_info{
     margin-top:18px;
@@ -505,6 +513,10 @@
 #tree_time{margin-left:auto;color:#176bb1;font-weight:600;font-variant-numeric:tabular-nums;}
 
 /* Backward path tracing */
+#static_backward{border-left:1px solid #dde4eb;padding-left:10px;}
+#network_layer .node.backward circle{fill:#dc263c;stroke:white;}
+#network_layer .edge.backward .edge_line{stroke:#dc263c;stroke-width:3;vector-effect:non-scaling-stroke;}
+#network_layer .edge.backward .edge_line[marker-end]{marker-end:url(#path_arrow);}
 .backward_search{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:13px;color:#24364b;}
 .backward_search label{font-weight:600;}
 .backward_search :is(input,button){

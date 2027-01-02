@@ -1,8 +1,9 @@
-import {clearView, updateStaticRange, showGraph, setGraphFormat} from "./graph_view.js?v=9";
+import {clearView, updateStaticRange, showGraph, showStaticPaths, setGraphFormat} from "./graph_view.js?v=12";
+import {staticPathEvents} from "./sequence_filter.js?v=2";
 import {intervalSeconds, intervalLimit, formatTimestamp, parseRangeTime, rangeFormats} from "./interval.js?v=3";
 import {layoutPathTree, treeBoundaries} from "./path_tree.js?v=26";
-import {showTree, hideTree} from "./tree_view.js?v=25";
-import {showSequence} from "./sequence.js?v=26";
+import {showTree, hideTree} from "./tree_view.js?v=28";
+import {showSequence} from "./sequence.js?v=29";
 import {fetchGraph, fetchPaths, fetchAggregatedPaths} from "./api.js?v=25";
 
 const dashboard=document.getElementById("dashboard");
@@ -28,7 +29,7 @@ function updateToggle() {
 
 const mode = document.getElementById("view_mode");
 const graphMethod = document.getElementById("graph_method");
-const isStatic = () => mode.value === "graph" && graphMethod.value === "static";
+const isStatic = () => (mode.value === "graph" ? graphMethod : pathMethod).value === "static";
 const sourceId = document.getElementById("source_id");
 const pathMethod = document.getElementById("path_method");
 const sequence = document.getElementById("sequence");
@@ -227,6 +228,7 @@ function updateActionButtons() {
 }
 
 function resetTimeRange() {
+    document.getElementById("range_slider").inert = false;
     hideTree();
     sequence.hidden = true;
     clearView();
@@ -324,11 +326,14 @@ document.addEventListener("keydown", event => {
     }
 });
 
-function configureRangeSlider(bounds, apply) {
+function configureRangeSlider(bounds, owner, apply) {
+    const state = times[owner];
+    const version = selectionVersion;
     const slider = document.getElementById("range_slider");
     const left = document.getElementById("range_start");
     const right = document.getElementById("range_end");
     const span = bounds.end - bounds.start;
+    let start = state.start_time, end = state.end_time;
     function paint() {
         const offset = input => (input.valueAsNumber - bounds.start) / (span || 1) * 100 + "%";
         slider.style.setProperty("--from", offset(left));
@@ -338,14 +343,41 @@ function configureRangeSlider(bounds, apply) {
         input.disabled = span === 0;
         input.min = bounds.start;
         input.max = bounds.end;
-        input.value = input === left ? times.graph.start_time : times.graph.end_time;
+        input.value = input === left ? start : end;
         input.oninput = () => {
             if (input === left) left.value = Math.min(left.valueAsNumber, right.valueAsNumber);
             else right.value = Math.max(right.valueAsNumber, left.valueAsNumber);
             paint();
             updateStaticRange(left.valueAsNumber, right.valueAsNumber);
         };
-        input.onchange = () => apply(left.valueAsNumber, right.valueAsNumber);
+        input.onchange = async () => {
+            const from = left.valueAsNumber, to = right.valueAsNumber;
+            left.disabled = right.disabled = visualize_btn.disabled = true;
+            status.textContent = owner === "path" ? "Loading paths…" : "";
+            try {
+                await apply(from, to);
+                if (version !== selectionVersion) return;
+                start = state.start_time = from;
+                end = state.end_time = to;
+                if (mode.value === owner) {
+                    displayRange();
+                    updateInterval();
+                }
+                status.textContent = "";
+            } catch (error) {
+                if (version !== selectionVersion) return;
+                left.value = start;
+                right.value = end;
+                paint();
+                updateStaticRange(start, end);
+                status.textContent = error.message;
+            } finally {
+                if (version === selectionVersion) {
+                    left.disabled = right.disabled = span === 0;
+                    updateActionButtons();
+                }
+            }
+        };
     }
     paint();
 }
@@ -416,15 +448,7 @@ visualize_btn.onclick = async () => {
         const format = timelineFormat.value;
         const render = (start, end) => showGraph(data, name, start, end, unit, step, format, method, ordering);
         if (method === "static") {
-            configureRangeSlider(datasetInfo.get(dataset.value), (start, end) => {
-                times.graph.start_time = start;
-                times.graph.end_time = end;
-                if (mode.value === "graph") {
-                    displayRange();
-                    updateInterval();
-                }
-                render(start, end);
-            });
+            configureRangeSlider(datasetInfo.get(dataset.value), "graph", render);
         }
         render(start, end);
         return;
@@ -432,6 +456,10 @@ visualize_btn.onclick = async () => {
     const type = document.getElementById("path_type").value;
     const {start_time, end_time} = times.path;
     const method = pathMethod.value;
+    if (method === "static" && !window.d3) {
+        status.textContent = "Unable to load D3.";
+        return;
+    }
     const source = sourceId.valueAsNumber;
     const data = graphData.get(dataset.value);
     const format = timelineFormat.value;
@@ -453,6 +481,9 @@ visualize_btn.onclick = async () => {
         }
         boundaries = treeBoundaries(start_time, end_time, seconds, parts.required ? step : null);
     }
+    // Prevent the previous static view from starting a competing range request.
+    const slider = document.getElementById("range_slider");
+    slider.inert = true;
     visualize_btn.disabled = true;
     status.textContent = "Loading paths…";
     try {
@@ -466,11 +497,24 @@ visualize_btn.onclick = async () => {
         clearView();
         hideTree();
         if (tree) showTree(tree, data, type, format, boundaries);
-        else showSequence(data, result, source, type, format);
+        else if (method === "static") {
+            const render = (paths, start, end) => {
+                const events = staticPathEvents(paths, data.events, start, end);
+                showStaticPaths(events, data, paths, source, type, start, end);
+            };
+            configureRangeSlider(datasetInfo.get(dataset.value), "path", async (start, end) => {
+                const paths = await fetchPaths(source, start, end, type);
+                if (version === selectionVersion) render(paths, start, end);
+            });
+            render(result, start_time, end_time);
+        } else showSequence(data, result, source, type, format);
         status.textContent = "";
     } catch (error) {
         if (version === selectionVersion) status.textContent = error.message;
     } finally {
-        if (version === selectionVersion) updateActionButtons();
+        if (version === selectionVersion) {
+            slider.inert = false;
+            updateActionButtons();
+        }
     }
 };

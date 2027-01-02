@@ -7,9 +7,15 @@ async function request(path, options = {}) {
     if (response.status !== 204) return response.json();
 }
 
-export async function checkDatabase() {
-    const status = await request("/db/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
-    return status.connected === true;
+export function checkDatabase() {
+    return request("/db/status", {cache: "no-store", signal: AbortSignal.timeout(4000)});
+}
+
+export function connectDatabase(port) {
+    return request("/db/connect", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({port}), signal: AbortSignal.timeout(8000)
+    });
 }
 
 export function uploadDataset(files) {

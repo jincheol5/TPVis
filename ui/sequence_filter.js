@@ -18,3 +18,15 @@ export function maximalPaths(paths) {
             edges.some((edge, j) => compareEvents(edge, next[j]) !== 0);
     });
 }
+
+// Path membership determines direction. Read the interval's events once so
+// shared path segments do not multiply the events shown in the edge dialog.
+export function staticPathEvents(pathList, events, start, end) {
+    const paths = pathList.filter(edges => edges.length).map(edges => ({edges}));
+    const directions = new Set();
+    for (const {edges} of maximalPaths(paths)) {
+        for (const [from, to] of edges) directions.add(from + ":" + to);
+    }
+    return events.filter(([from, to, time]) =>
+        start <= time && time <= end && directions.has(from + ":" + to));
+}

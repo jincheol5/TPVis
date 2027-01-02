@@ -3,7 +3,8 @@ from pathlib import Path
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Body, Depends, HTTPException
+from threading import Lock
 from core import TPVisClient
 from api.dataset_api import *
 from api.graph_api import *
@@ -23,20 +24,33 @@ API 문서:
 @asynccontextmanager
 async def lifespan(app:FastAPI):
     app.state.tpvis_client=TPVisClient()
-    app.state.tpvis_client.open()
+    app.state.db_lock=Lock()
     try:
         yield
     finally:
         app.state.tpvis_client.close()
 
+def require_database(request:Request):
+    if request.app.state.tpvis_client.db_manager is None:
+        raise HTTPException(503,"Connect to a database first.")
+
 app=FastAPI(lifespan=lifespan)
-app.include_router(dataset_router)
-app.include_router(graph_router)
-app.include_router(path_router)
+for router in (dataset_router,graph_router,path_router):
+    app.include_router(router,dependencies=[Depends(require_database)])
+
+@app.post("/db/connect")
+def db_connect(request:Request,port:int=Body(...,embed=True,ge=1,le=65535,strict=True)):
+    state=request.app.state
+    with state.db_lock:
+        connected=state.tpvis_client.open(port)
+    return {"connected":connected,"port":port}
 
 @app.get("/db/status")
 def db_status(request:Request):
-    return {"connected": request.app.state.tpvis_client.db_manager.is_connected()}
+    manager=request.app.state.tpvis_client.db_manager
+    if manager is None:
+        return {"connected":False,"port":None}
+    return {"connected":manager.is_connected(),"port":manager.port}
 
 ui_dir_path=Path(__file__).resolve().parents[1]/"ui" # api/main.py 파일의 위치를 기준으로 ui 디렉터리의 절대 경로 지정
 app.mount("/ui",StaticFiles(directory=ui_dir_path),name="ui")

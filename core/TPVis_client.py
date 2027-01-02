@@ -2,7 +2,7 @@ from bisect import bisect_left,bisect_right
 from operator import itemgetter
 import pandas as pd
 from pymongo import timeout
-from pymongo.errors import ConnectionFailure
+from pymongo.errors import PyMongoError
 from typing import Optional,Literal
 from graph import TemporalGraph
 from module import *
@@ -13,18 +13,20 @@ class TPVisClient:
         self.db_manager=None
         self.graph=None
 
-    def open(self):
-        self.set_db_manager()
+    def open(self,port:int=27017)->bool:
+        # Keep the previous connection intact until the new database is usable.
+        candidate=MongoDBManager(port=port)
         try:
-            with timeout(2):
-                self.db_manager.set_dataset_collection()
-        except ConnectionFailure:
-            # Keep the UI available offline. MongoDB creates missing collections on first write.
-            pass
+            with timeout(3):
+                candidate.client.admin.command("ping")
+                candidate.set_dataset_collection()
+        except PyMongoError:
+            candidate.disconnect_db()
+            return False
+        self.close()
+        self.db_manager=candidate
         self.graph=TemporalGraph()
-
-    def set_db_manager(self,port:int=27017):
-        self.db_manager=MongoDBManager(port=port)
+        return True
 
     def upload_dataset(self,
             dataset_name:str,
@@ -201,4 +203,6 @@ class TPVisClient:
         return aggregated_paths
 
     def close(self):
-        self.db_manager.disconnect_db()
+        if self.db_manager is not None:
+            self.db_manager.disconnect_db()
+            self.db_manager=None

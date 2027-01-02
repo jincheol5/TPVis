@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {maximalPaths} from "../ui/sequence_filter.js";
+import {maximalPaths, staticPathEvents} from "../ui/sequence_filter.js";
 import {fetchPaths} from "../ui/api.js";
 
 test("sequence requests only destination paths from the server", async t => {
@@ -37,4 +37,12 @@ test("maximal display hides only exact event prefixes and preserves the full lis
 test("different traversal timestamps do not form a prefix", () => {
     const paths = [{edges: [[1,2,10]]}, {edges: [[1,2,12],[2,3,20]]}];
     assert.equal(maximalPaths(paths).length, 2);
+});
+
+test("static paths include interval events only for traversed directions, once per dataset event", () => {
+    const paths = [[], [], [[1,2,10]], [[1,2,10],[2,3,20]], [[1,2,10],[2,4,22]]];
+    const events = [[1,2,9],[1,2,10],[2,1,11],[1,2,12],[1,2,12],[2,3,20],[3,4,21],[2,4,22],[2,4,25]];
+    assert.deepEqual(staticPathEvents(paths, events, 10, 22),
+        [[1,2,10],[1,2,12],[1,2,12],[2,3,20],[2,4,22]]);
+    assert.deepEqual(staticPathEvents([[],[],[]], events, 10, 22), []);
 });

@@ -1,7 +1,7 @@
 import {backwardStates, bindBackward} from "./backward.js";
 import {treeNodeRadius} from "./path_tree.js?v=26";
 import {formatTimestamp} from "./interval.js?v=3";
-import {showNodeDetails} from "./graph_view.js?v=9";
+import {showNodeDetails} from "./graph_view.js?v=12";
 
 const el = id => document.getElementById(id);
 const panel = el("path_tree");
